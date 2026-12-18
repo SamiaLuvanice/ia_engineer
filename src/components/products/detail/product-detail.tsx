@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc/client";
 import { AuthRequiredBlock } from "@/components/feedback/auth-required-block";
 import { FeedbackForm } from "@/components/feedback/feedback-form";
 import { FeedbackList } from "@/components/feedback/feedback-list";
+import { AiSummaryBlock } from "@/components/products/detail/ai-summary-block";
 
 type ProductDetailProps = {
   productId: string;
@@ -117,6 +118,8 @@ export function ProductDetail({ productId }: ProductDetailProps) {
           </div>
         </div>
       </section>
+
+      <AiSummaryBlock productId={productId} />
 
       <section
         aria-labelledby="feedbacks-heading"

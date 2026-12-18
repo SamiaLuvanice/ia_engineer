@@ -9,6 +9,7 @@ import {
   AuthRequiredError,
   requireAccount,
 } from "@/server/services/auth/session";
+import { invalidateProductAiSummary } from "@/server/services/products/summarizeProductFeedbacks";
 import { FeedbackError } from "./listFeedbacksByProduct";
 
 type FeedbackRow = {
@@ -76,6 +77,8 @@ export async function createFeedback(
   if (error || !data) {
     throw new FeedbackError("INTERNAL", "Erro ao salvar avaliação.");
   }
+
+  await invalidateProductAiSummary(productId);
 
   const row = data as FeedbackRow;
   return {

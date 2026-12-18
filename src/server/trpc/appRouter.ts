@@ -16,6 +16,7 @@ import {
   FeedbackError,
   listFeedbacksByProduct,
 } from "@/server/services/feedback/listFeedbacksByProduct";
+import { summarizeProductFeedbacks } from "@/server/services/products/summarizeProductFeedbacks";
 import {
   createProductSchema,
   listProductsSchema,
@@ -203,6 +204,22 @@ export const appRouter = router({
           return await createFeedback(input);
         } catch (err) {
           mapFeedbackError(err);
+        }
+      }),
+    aiSummary: publicProcedure
+      .input(
+        z.object({
+          productId: z.string().min(1),
+          force: z.boolean().optional(),
+        })
+      )
+      .query(async ({ input }) => {
+        try {
+          return await summarizeProductFeedbacks(input.productId, {
+            force: input.force,
+          });
+        } catch (err) {
+          mapProductsError(err);
         }
       }),
   }),

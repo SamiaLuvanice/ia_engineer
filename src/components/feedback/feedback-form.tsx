@@ -52,7 +52,10 @@ export function FeedbackForm({ productId }: FeedbackFormProps) {
       setSuccess(true);
       setServerError(null);
       reset({ score: 5, comment: "" });
-      await utils.feedback.list.invalidate({ productId });
+      await Promise.all([
+        utils.feedback.list.invalidate({ productId }),
+        utils.feedback.aiSummary.invalidate({ productId }),
+      ]);
     },
     onError: (err) => {
       setSuccess(false);
