@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { createProduct } from "@/server/services/products/createProduct";
+import {
+  createProduct,
+  createProducts,
+} from "@/server/services/products/createProduct";
 import {
   listProducts,
   ProductsError,
@@ -27,6 +30,12 @@ export async function GET(req: Request) {
   }
 }
 
+/**
+ * Public POST — no auth.
+ * Accepts:
+ * - one product: { name, external_link, image } or n8n shape { nome, url, imagem, preco?, asin? }
+ * - batch: [{...}, ...] or { produtos: [...] } (n8n Montar JSON payload)
+ */
 export async function POST(req: Request) {
   let body: unknown;
   try {
@@ -38,15 +47,32 @@ export async function POST(req: Request) {
     );
   }
 
+  const batch = extractBatch(body);
+
   try {
-    const product = await createProduct(
-      body as {
-        name: string;
-        external_link: string;
-        image: string;
-        description?: string | null;
+    if (batch) {
+      if (batch.length === 0) {
+        return NextResponse.json(
+          { message: "Nenhum produto para criar." },
+          { status: 400 }
+        );
       }
-    );
+      const { created, errors } = await createProducts(batch);
+      const status =
+        created.length === 0 ? 400 : errors.length > 0 ? 207 : 201;
+      return NextResponse.json(
+        {
+          ok: created.length > 0,
+          created: created.length,
+          failed: errors.length,
+          items: created,
+          errors,
+        },
+        { status }
+      );
+    }
+
+    const product = await createProduct(body);
     return NextResponse.json(product, { status: 201 });
   } catch (err) {
     if (err instanceof ProductsError) {
@@ -60,4 +86,16 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
+}
+
+function extractBatch(body: unknown): unknown[] | null {
+  if (Array.isArray(body)) return body;
+  if (
+    body &&
+    typeof body === "object" &&
+    Array.isArray((body as { produtos?: unknown }).produtos)
+  ) {
+    return (body as { produtos: unknown[] }).produtos;
+  }
+  return null;
 }

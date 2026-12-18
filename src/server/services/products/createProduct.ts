@@ -17,6 +17,19 @@ type ProductRow = {
   updated_at: string;
 };
 
+function toProduct(row: ProductRow): Product {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    imageUrl: row.image_url,
+    externalLink: row.external_link,
+    score: row.score,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export async function createProduct(input: unknown): Promise<Product> {
   const parsed = createProductSchema.safeParse(input);
   if (!parsed.success) {
@@ -34,7 +47,7 @@ export async function createProduct(input: unknown): Promise<Product> {
       id: nanoid(),
       name,
       description: description?.trim() ? description.trim() : null,
-      image_url: image,
+      image_url: image ?? null,
       external_link,
       score: false,
     })
@@ -47,15 +60,27 @@ export async function createProduct(input: unknown): Promise<Product> {
     throw new ProductsError("INTERNAL", "Erro ao criar produto.");
   }
 
-  const row = data as ProductRow;
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    imageUrl: row.image_url,
-    externalLink: row.external_link,
-    score: row.score,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
+  return toProduct(data as ProductRow);
+}
+
+/** Create many products (n8n batch / `produtos` array). Continues on per-item errors. */
+export async function createProducts(
+  inputs: unknown[]
+): Promise<{ created: Product[]; errors: { index: number; message: string }[] }> {
+  const created: Product[] = [];
+  const errors: { index: number; message: string }[] = [];
+
+  for (let i = 0; i < inputs.length; i++) {
+    try {
+      created.push(await createProduct(inputs[i]));
+    } catch (err) {
+      const message =
+        err instanceof ProductsError
+          ? err.message
+          : "Erro ao criar produto.";
+      errors.push({ index: i, message });
+    }
+  }
+
+  return { created, errors };
 }

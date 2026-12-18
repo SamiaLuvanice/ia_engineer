@@ -1,0 +1,108 @@
+{
+  "id": "3rarqSTLD3fGzPXU",
+  "name": "Amazon Deals BR",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "id": "87a9325d-fd51-4984-a480-be09c5c917c4",
+      "name": "When clicking Execute workflow"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:3456/amazon-deals",
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [220, 0],
+      "id": "e2614e69-a132-4ce1-a4a0-a43bd1a5599d",
+      "name": "Fetch Deals API",
+      "notes": "Requires: cd scripts/amazon-deals-api && npm start (Playwright on port 3456)"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input = items[0]?.json ?? {};\n\n// Aceita tanto o JSON da API ({ deals: [...] })\n// quanto o formato clássico do HTML Extract (arrays name/price/url/image).\nlet rawItems = [];\n\nif (Array.isArray(input.deals)) {\n  rawItems = input.deals;\n} else if (Array.isArray(input.name) || Array.isArray(input.price)) {\n  const names = Array.isArray(input.name) ? input.name : [];\n  const prices = Array.isArray(input.price) ? input.price : [];\n  const urls = Array.isArray(input.url) ? input.url : [];\n  const images = Array.isArray(input.image) ? input.image : [];\n  const total = Math.max(names.length, prices.length, urls.length, images.length);\n\n  for (let i = 0; i < total; i++) {\n    rawItems.push({\n      name: names[i] ?? null,\n      price: prices[i] ?? null,\n      url: urls[i] ?? null,\n      image: images[i] ?? null,\n    });\n  }\n} else if (items.length > 1) {\n  rawItems = items.map((item) => item.json);\n} else if (input.name || input.price || input.url) {\n  rawItems = [input];\n}\n\nconst produtos = rawItems\n  .map((item, index) => {\n    const nome = (item.name ?? item.nome ?? '').toString().trim();\n    const preco = (item.price ?? item.preco ?? '').toString().trim();\n    let url = (item.url ?? '').toString().trim();\n    const imagem = (item.image ?? item.imagem ?? '').toString().trim();\n    const asin = (item.asin ?? '').toString().trim() || (url.match(/\\/dp\\/([A-Z0-9]{10})/i)?.[1] ?? null);\n\n    if (url && url.startsWith('/')) {\n      url = `https://www.amazon.com.br${url}`;\n    }\n\n    if (!nome && !preco && !url) return null;\n\n    return {\n      id: index + 1,\n      asin,\n      nome: nome || null,\n      preco: preco || null,\n      url: url || null,\n      imagem: imagem || null,\n    };\n  })\n  .filter(Boolean);\n\nconst payload = {\n  fonte: input.source || 'https://www.amazon.com.br/deals',\n  coletadoEm: input.scrapedAt || new Date().toISOString(),\n  total: produtos.length,\n  produtos,\n};\n\nreturn [{ json: payload }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 0],
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Montar JSON"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/v1/products",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": false,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [700, 0],
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "POST Products API",
+      "notes": "Envia { produtos: [...] } para POST /api/v1/products (Next.js em :3000)"
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [
+        [
+          {
+            "node": "Fetch Deals API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Deals API": {
+      "main": [
+        [
+          {
+            "node": "Montar JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar JSON": {
+      "main": [
+        [
+          {
+            "node": "POST Products API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
